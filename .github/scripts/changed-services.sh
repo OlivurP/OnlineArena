@@ -16,7 +16,7 @@ all=$(ls services)
 
 # Changes in shared root files affect everything
 global=false
-if echo "$changed" | grep -qE '^(Directory\.Build\.props|[^/]+\.slnx|Dockerfile|docker-compose\.yml|tests/e2e/|tests/OnlineArena\.TestSupport/)'; then
+if echo "$changed" | grep -qE '^(Directory\.Build\.props|[^/]+\.slnx|Dockerfile|docker-compose\.yml|tests/e2e/|tests/integration/|tests/OnlineArena\.TestSupport/)'; then
   global=true
 fi
 

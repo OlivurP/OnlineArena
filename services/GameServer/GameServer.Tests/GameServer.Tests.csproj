@@ -9,7 +9,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\GameServer\GameServer.csproj" />
-    <ProjectReference Include="..\..\AuthService\AuthService\AuthService.csproj" />
     <ProjectReference Include="..\..\..\tests\OnlineArena.TestSupport\OnlineArena.TestSupport.csproj" />
   </ItemGroup>
 </Project>

@@ -70,13 +70,13 @@ public sealed class SqlServerPersistenceTests(SqlServerFixture fixture) : IClass
     {
         var username = "user" + Guid.NewGuid().ToString("N");
         string refreshToken;
-        var first = new AccountService(new SqlServerUserRepository(CreateFactory()), TestJwt.CreateTokenService());
+        var first = new AccountService(new SqlServerUserRepository(CreateFactory()), AuthTestJwt.CreateTokenService());
         var registered = await first.RegisterAsync(username, "secret123");
         Assert.Equal(AuthStatus.Success, registered.Status);
         refreshToken = registered.Tokens!.RefreshToken;
         Assert.Equal(AuthStatus.UsernameTaken, (await first.RegisterAsync(username.ToUpperInvariant(), "secret123")).Status);
 
-        var accounts = new AccountService(new SqlServerUserRepository(CreateFactory()), TestJwt.CreateTokenService());
+        var accounts = new AccountService(new SqlServerUserRepository(CreateFactory()), AuthTestJwt.CreateTokenService());
         var results = await Task.WhenAll(accounts.RefreshAsync(refreshToken), accounts.RefreshAsync(refreshToken));
         Assert.Single(results, r => r.Status == AuthStatus.Success);
         Assert.Single(results, r => r.Status == AuthStatus.InvalidRefreshToken);

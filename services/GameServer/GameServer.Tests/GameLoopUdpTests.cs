@@ -1,12 +1,9 @@
 using System.Net;
 using System.Net.Sockets;
-using AuthService.Domain;
-using AuthService.Services;
 using GameServer;
 using GameServer.Game;
 using GameServer.Networking;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using OnlineArena.Tests.Infrastructure;
 using Shared.Auth;
@@ -130,9 +127,8 @@ public class GameLoopUdpTests
     {
         await using var server = await GameLoopHarness.StartAsync();
         await using var client = server.CreateClient();
-        var forged = new TokenService(Options.Create(TestJwt.CreateOptions("attacker-secret-0123456789abcdef-0123456789")))
-            .CreateAccessToken(new User { Id = Guid.NewGuid(), Username = "mallory", PasswordHash = "-", Role = Roles.Admin })
-            .Token;
+        var forged = TestJwt.CreateAccessToken(
+            "mallory", Roles.Admin, secret: "attacker-secret-0123456789abcdef-0123456789");
 
         await client.SendAsync(new JoinMessage(forged));
         var rejected = await server.PumpUntilReceivedAsync<RejectedMessage>(client);
