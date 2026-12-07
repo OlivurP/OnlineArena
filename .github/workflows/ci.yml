@@ -50,6 +50,20 @@ jobs:
           export REQUIRE_DOCKER_TESTS=$(jq -r '.requireDocker // false' "services/$S/ci.json")
           dotnet test "$P" -c Release --logger "trx;LogFileName=results.trx"
 
+  integration-test:
+    needs: [changes, test]
+    if: needs.changes.outputs.any == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+      - name: RabbitMQ integration tests
+        env:
+          REQUIRE_DOCKER_TESTS: "true"
+        run: dotnet test tests/integration/OnlineArena.Integration.Tests -c Release
+
   e2e-test:
     needs: [changes, test]
     if: needs.changes.outputs.any == 'true'
@@ -109,7 +123,7 @@ jobs:
 
   ci-result:
     if: always()
-    needs: [changes, test, e2e-test, docker-smoke-test]
+    needs: [changes, test, integration-test, e2e-test, docker-smoke-test]
     runs-on: ubuntu-latest
     steps:
       - run: |

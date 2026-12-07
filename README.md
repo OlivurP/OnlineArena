@@ -127,7 +127,7 @@ E2E-testene springes over, medmindre `E2E_GATEWAY_URL` er sat.
 | Unit | `services/<Service>/<Service>.Tests` | Spilregler, idempotens, matchmaking, tokens/JWT, outbox, prediction/reconciliation, codec |
 | API (in-process) | `services/*/*.Tests/Api`, `tests/OnlineArena.TestSupport/Api` | Auth-, matchmaking- og stats-endpoints via `WebApplicationFactory`: autorisation, API-nøgle, validering, health |
 | Gameserver over UDP | `services/GameServer/GameServer.Tests/GameLoopUdpTests.cs` | Rigtigt game loop over UDP med styret tid: join/JWT-afvisning, fuld server, reconnect, input-begrænsning, timeout, ugyldige pakker, match-livscyklus og events |
-| Integration (`Integration`) | `services/*/*.Tests/Messaging`, `services/*/*.Tests/SqlServerPersistenceTests.cs` | RabbitMQ- og SQL Server-containere (Testcontainers): pub/sub, retry, outbox, persistens, idempotens og tokenrotation |
+| Integration (`Integration`) | `tests/integration/OnlineArena.Integration.Tests`, `services/*/*.Tests/SqlServerPersistenceTests.cs` | RabbitMQ- og SQL Server-containere (Testcontainers): pub/sub, retry, outbox, persistens, idempotens og tokenrotation |
 | E2E (`E2E`) | `tests/e2e/OnlineArena.E2E.Tests` + CI-jobbet `e2e-test` | Registrér → kø → match over UDP → MatchEnded via RabbitMQ → statistik, alt gennem gatewayen |
 | Load/adfærd | `tests/load/auth-rate-limit.js` (k6) | Gatewayens rate limit (10 × 200/401, 2 × 429) |
 | Smoke | `.github/workflows/ci.yml` | Hele systemet startes med `compose --wait` og kaldes gennem gatewayen |

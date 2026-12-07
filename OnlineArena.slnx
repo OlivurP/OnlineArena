@@ -29,6 +29,7 @@
   <Folder Name="/tests/">
 	<Project Path="tests/OnlineArena.TestSupport/OnlineArena.TestSupport.csproj" />
 	<Project Path="tests/e2e/OnlineArena.E2E.Tests/OnlineArena.E2E.Tests.csproj" />
+	<Project Path="tests/integration/OnlineArena.Integration.Tests/OnlineArena.Integration.Tests.csproj" />
   </Folder>
   <Folder Name="/Solution Items/">
 	<File Path="docker-compose.yml" />

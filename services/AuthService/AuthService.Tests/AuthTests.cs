@@ -14,7 +14,7 @@ public class AccountServiceTests
     private readonly InMemoryUserRepository _users = CreateRepository();
     private readonly AccountService _accounts;
 
-    public AccountServiceTests() => _accounts = new AccountService(_users, TestJwt.CreateTokenService());
+    public AccountServiceTests() => _accounts = new AccountService(_users, AuthTestJwt.CreateTokenService());
 
     internal static InMemoryUserRepository CreateRepository(string? adminPassword = null)
     {
@@ -140,7 +140,7 @@ public class TokenServiceTests
     [Fact]
     public async Task CreateAccessToken_IsAcceptedBySharedValidationRules_WithExpectedClaims()
     {
-        var (token, expiresAt) = TestJwt.CreateTokenService().CreateAccessToken(Alice);
+        var (token, expiresAt) = AuthTestJwt.CreateTokenService().CreateAccessToken(Alice);
 
         var result = await new JsonWebTokenHandler()
             .ValidateTokenAsync(token, TestJwt.CreateOptions().CreateValidationParameters());
@@ -155,7 +155,7 @@ public class TokenServiceTests
     [Fact]
     public async Task CreateAccessToken_IsRejectedByServiceWithDifferentSecret()
     {
-        var (token, _) = TestJwt.CreateTokenService().CreateAccessToken(Alice);
+        var (token, _) = AuthTestJwt.CreateTokenService().CreateAccessToken(Alice);
         var otherOptions = TestJwt.CreateOptions("another-secret-that-is-long-enough-0123456789");
 
         var result = await new JsonWebTokenHandler().ValidateTokenAsync(token, otherOptions.CreateValidationParameters());
@@ -235,47 +235,5 @@ public class InMemoryUserRepositoryTests
 
         Assert.Same(user, await users.GetByRefreshTokenHashAsync("ABC"));
         Assert.Null(await users.GetByRefreshTokenHashAsync("DEF"));
-    }
-}
-
-public class JwtExtensionsTests
-{
-    private static IServiceCollection Configure(string? secret)
-    {
-        var settings = new Dictionary<string, string?>();
-        if (secret is not null) settings["Jwt:Secret"] = secret;
-        var config = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
-        return new ServiceCollection().AddGameJwtAuthentication(config);
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("too-short-secret")]
-    public void MissingOrShortSecret_FailsAtStartup(string? secret)
-    {
-        Assert.Throws<InvalidOperationException>(() => Configure(secret));
-    }
-
-    [Fact]
-    public void SecretKeyPresentWithNullValue_FailsAtStartupWithClearError()
-    {
-        var config = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["Jwt:Secret"] = null })
-            .Build();
-
-        var ex = Assert.Throws<InvalidOperationException>(() => new ServiceCollection().AddGameJwtAuthentication(config));
-        Assert.Contains("Jwt:Secret", ex.Message);
-    }
-
-    [Fact]
-    public void ValidSecret_BindsJwtOptions()
-    {
-        using var provider = Configure(TestJwt.Secret).BuildServiceProvider();
-
-        var options = provider.GetRequiredService<IOptions<JwtOptions>>().Value;
-
-        Assert.Equal(TestJwt.Secret, options.Secret);
-        Assert.Equal("online-arena-auth", options.Issuer);
     }
 }

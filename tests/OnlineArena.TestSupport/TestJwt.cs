@@ -1,7 +1,5 @@
-using AuthService.Domain;
-using AuthService.Services;
-using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
 using Shared.Auth;
 
 namespace OnlineArena.Tests;
@@ -12,31 +10,41 @@ public static class TestJwt
 
     public static JwtOptions CreateOptions(string secret = Secret) => new() { Secret = secret };
 
-    public static TokenService CreateTokenService() => new(Options.Create(CreateOptions()));
-
-    public static string CreateAccessToken(string username, string role = Roles.Player, Guid? userId = null) =>
-        CreateTokenService().CreateAccessToken(new User
+    public static string CreateAccessToken(
+        string username, string role = Roles.Player, Guid? userId = null, string secret = Secret)
+    {
+        var options = CreateOptions(secret);
+        var issued = DateTime.UtcNow;
+        return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
-            Id = userId ?? Guid.NewGuid(),
-            Username = username,
-            PasswordHash = "-",
-            Role = role
-        }).Token;
+            Issuer = options.Issuer,
+            Audience = options.Audience,
+            IssuedAt = issued,
+            NotBefore = issued,
+            Expires = issued.AddMinutes(options.AccessTokenMinutes),
+            SigningCredentials = new SigningCredentials(options.CreateSigningKey(), SecurityAlgorithms.HmacSha256),
+            Claims = new Dictionary<string, object>
+            {
+                ["sub"] = (userId ?? Guid.NewGuid()).ToString(),
+                ["name"] = username,
+                ["role"] = role
+            }
+        });
+    }
 
     /// <summary>Korrekt signeret token der udløb for længe siden (langt uden for ClockSkew).</summary>
     public static string CreateExpiredAccessToken(string username)
     {
         var options = CreateOptions();
         var issued = DateTime.UtcNow.AddHours(-2);
-        return new JsonWebTokenHandler().CreateToken(new Microsoft.IdentityModel.Tokens.SecurityTokenDescriptor
+        return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = options.Issuer,
             Audience = options.Audience,
             IssuedAt = issued,
             NotBefore = issued,
             Expires = issued.AddMinutes(15),
-            SigningCredentials = new Microsoft.IdentityModel.Tokens.SigningCredentials(
-                options.CreateSigningKey(), Microsoft.IdentityModel.Tokens.SecurityAlgorithms.HmacSha256),
+            SigningCredentials = new SigningCredentials(options.CreateSigningKey(), SecurityAlgorithms.HmacSha256),
             Claims = new Dictionary<string, object>
             {
                 ["sub"] = Guid.NewGuid().ToString(),
