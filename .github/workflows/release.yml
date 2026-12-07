@@ -28,24 +28,24 @@ jobs:
         with:
           filters: |
             shared: &shared
-              - 'src/Shared/**'
+              - 'services/Shared/**'
               - 'Dockerfile'
               - 'Directory.Build.props'
             ApiGateway:
               - *shared
-              - 'src/ApiGateway/**'
+              - 'services/ApiGateway/**'
             AuthService:
               - *shared
-              - 'src/AuthService/**'
+              - 'services/AuthService/**'
             MatchmakingService:
               - *shared
-              - 'src/MatchmakingService/**'
+              - 'services/MatchmakingService/**'
             StatsService:
               - *shared
-              - 'src/StatsService/**'
+              - 'services/StatsService/**'
             GameServer:
               - *shared
-              - 'src/GameServer/**'
+              - 'services/GameServer/**'
 
       - id: result
         run: |

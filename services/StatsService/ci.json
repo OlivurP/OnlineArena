@@ -1,0 +1,4 @@
+{
+  "dependsOn": ["Shared", "AuthService", "MatchmakingService", "GameServer"],
+  "requireDocker": true
+}
