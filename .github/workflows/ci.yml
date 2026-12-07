@@ -75,7 +75,7 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '11.0.x'
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
         id: buildx
       - uses: crazy-max/ghaction-github-runtime@v3
       - name: Byg (med cache) og start hele systemet (korte matches)
@@ -101,7 +101,7 @@ jobs:
       COMPOSE_FILES: -f docker-compose.yml -f docker-compose.ci.yml
     steps:
       - uses: actions/checkout@v7
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
         id: buildx
       - uses: crazy-max/ghaction-github-runtime@v3
       - name: Byg (med cache) og start hele systemet
