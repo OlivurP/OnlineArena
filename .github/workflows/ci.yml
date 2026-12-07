@@ -4,9 +4,30 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            code:
+              - 'src/**'
+              - 'tests/**'
+              - 'Directory.Build.props'
+              - '*.slnx'
+              - 'Dockerfile'
+              - 'docker-compose.yml'
+
   build-and-test:
+    needs: changes
+    if: needs.changes.outputs.code == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     env:
       # Docker findes på ubuntu-latest: Testcontainers-tests må ikke springes over i CI
@@ -22,7 +43,8 @@ jobs:
         run: dotnet test OnlineArena.slnx -c Release --no-build --filter "Category!=E2E" --logger "trx;LogFileName=results.trx"
 
   e2e-test:
-    needs: build-and-test
+    needs: [changes, build-and-test]
+    if: needs.changes.outputs.code == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -37,13 +59,14 @@ jobs:
         run: dotnet test tests/OnlineArena.Tests -c Release --filter "Category=E2E" --logger "trx;LogFileName=e2e-results.trx"
       - name: Logs ved fejl
         if: failure()
-        run: docker compose logs
+        run: docker compose -f docker-compose.yml -f tests/e2e/docker-compose.e2e.yml logs
       - name: Ryd op
         if: always()
         run: docker compose -f docker-compose.yml -f tests/e2e/docker-compose.e2e.yml down -v
 
   docker-smoke-test:
-    needs: build-and-test
+    needs: [changes, build-and-test]
+    if: needs.changes.outputs.code == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
