@@ -1,9 +1,9 @@
 name: CI
 
 on:
-  pull_request:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 jobs:
@@ -29,35 +29,58 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    env:
+      # Docker findes på ubuntu-latest: Testcontainers-tests må ikke springes over i CI
+      REQUIRE_DOCKER_TESTS: "true"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+      - run: dotnet restore OnlineArena.slnx
+      - run: dotnet build OnlineArena.slnx -c Release --no-restore
+      - name: Unit-, API-, UDP- og integrationstests (RabbitMQ via Testcontainers)
+        run: dotnet test OnlineArena.slnx -c Release --no-build --filter "Category!=E2E" --logger "trx;LogFileName=results.trx"
+
+  e2e-test:
+    needs: [changes, build-and-test]
+    if: needs.changes.outputs.code == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '11.0.x'
-      - run: dotnet restore OnlineArena.slnx
-      - run: dotnet build OnlineArena.slnx -c Release --no-restore
-      - run: dotnet test OnlineArena.slnx -c Release --no-build --logger "trx;LogFileName=results.trx"
+      - name: Byg og start hele systemet (korte matches)
+        run: docker compose -f docker-compose.yml -f tests/e2e/docker-compose.e2e.yml up -d --build --wait
+      - name: End-to-end tests gennem gateway og UDP
+        env:
+          E2E_GATEWAY_URL: http://localhost:8080
+        run: dotnet test tests/OnlineArena.Tests -c Release --filter "Category=E2E" --logger "trx;LogFileName=e2e-results.trx"
+      - name: Logs ved fejl
+        if: failure()
+        run: docker compose -f docker-compose.yml -f tests/e2e/docker-compose.e2e.yml logs
+      - name: Ryd op
+        if: always()
+        run: docker compose -f docker-compose.yml -f tests/e2e/docker-compose.e2e.yml down -v
 
   docker-smoke-test:
     needs: [changes, build-and-test]
     if: needs.changes.outputs.code == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    env:
-      # CI-only values. The real secrets live in .env and GitHub environments.
-      SQLSERVER_PASSWORD: 'CiOnly-Passw0rd!2026'
     steps:
-      - uses: actions/checkout@v4
-      - name: Build and start the whole system
+      - uses: actions/checkout@v7
+      - name: Byg og start hele systemet
         run: docker compose up -d --build --wait
-      - name: Smoke test through the gateway
+      - name: Smoke test gennem gatewayen
         run: |
           curl --fail http://localhost:8080/health/ready
           curl --fail http://localhost:8080/api/stats/leaderboard
       - name: Rate limit test (k6)
         run: docker run --rm --network host -v "$PWD/tests/load:/scripts" grafana/k6 run /scripts/auth-rate-limit.js
-      - name: Logs on failure
+      - name: Logs ved fejl
         if: failure()
         run: docker compose logs
-      - name: Clean up
+      - name: Ryd op
         if: always()
         run: docker compose down -v
