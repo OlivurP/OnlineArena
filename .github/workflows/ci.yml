@@ -10,41 +10,48 @@ jobs:
   changes:
     runs-on: ubuntu-latest
     outputs:
-      code: ${{ steps.filter.outputs.code }}
+      services: ${{ steps.detect.outputs.services }}
+      any: ${{ steps.detect.outputs.any }}
     steps:
       - uses: actions/checkout@v4
-      - uses: dorny/paths-filter@v3
-        id: filter
         with:
-          filters: |
-            code:
-              - 'src/**'
-              - 'tests/**'
-              - 'Directory.Build.props'
-              - '*.slnx'
-              - 'Dockerfile'
-              - 'docker-compose.yml'
+          fetch-depth: 0
+      - id: detect
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: bash .github/scripts/changed-services.sh
 
-  build-and-test:
+  test:
     needs: changes
-    if: needs.changes.outputs.code == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.any == 'true'
     runs-on: ubuntu-latest
-    env:
-      # Docker findes på ubuntu-latest: Testcontainers-tests må ikke springes over i CI
-      REQUIRE_DOCKER_TESTS: "true"
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJSON(needs.changes.outputs.services) }}
+    name: test (${{ matrix.service }})
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '11.0.x'
-      - run: dotnet restore OnlineArena.slnx
-      - run: dotnet build OnlineArena.slnx -c Release --no-restore
-      - name: Unit-, API-, UDP- og integrationstests (RabbitMQ via Testcontainers)
-        run: dotnet test OnlineArena.slnx -c Release --no-build --filter "Category!=E2E" --logger "trx;LogFileName=results.trx"
+      - name: Unit- og integrationstests for ${{ matrix.service }}
+        run: |
+          S='${{ matrix.service }}'
+          P="services/$S/$S.Tests"
+          if [ ! -d "$P" ]; then
+            echo "Ingen tests for $S"
+            exit 0
+          fi
+          export REQUIRE_DOCKER_TESTS=$(jq -r '.requireDocker // false' "services/$S/ci.json")
+          dotnet test "$P" -c Release --logger "trx;LogFileName=results.trx"
 
   e2e-test:
-    needs: [changes, build-and-test]
-    if: needs.changes.outputs.code == 'true' || github.event_name == 'workflow_dispatch'
+    needs: [changes, test]
+    if: needs.changes.outputs.any == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -56,7 +63,7 @@ jobs:
       - name: End-to-end tests gennem gateway og UDP
         env:
           E2E_GATEWAY_URL: http://localhost:8080
-        run: dotnet test tests/OnlineArena.Tests -c Release --filter "Category=E2E" --logger "trx;LogFileName=e2e-results.trx"
+        run: dotnet test tests/e2e/OnlineArena.E2E.Tests -c Release --logger "trx;LogFileName=e2e-results.trx"
       - name: Logs ved fejl
         if: failure()
         run: docker compose -f docker-compose.yml -f tests/e2e/docker-compose.e2e.yml logs
@@ -65,8 +72,8 @@ jobs:
         run: docker compose -f docker-compose.yml -f tests/e2e/docker-compose.e2e.yml down -v
 
   docker-smoke-test:
-    needs: [changes, build-and-test]
-    if: needs.changes.outputs.code == 'true' || github.event_name == 'workflow_dispatch'
+    needs: [changes, test]
+    if: needs.changes.outputs.any == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -84,3 +91,14 @@ jobs:
       - name: Ryd op
         if: always()
         run: docker compose down -v
+
+  ci-result:
+    if: always()
+    needs: [changes, test, e2e-test, docker-smoke-test]
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          if [ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" = "true" ]; then
+            echo "En eller flere jobs fejlede"
+            exit 1
+          fi

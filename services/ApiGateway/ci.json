@@ -1,0 +1,4 @@
+{
+  "dependsOn": ["Shared"],
+  "requireDocker": false
+}
