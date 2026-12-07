@@ -51,7 +51,7 @@ public sealed class MatchmakingController(MatchmakingQueue queue, IMatchHistory 
     public async Task<IActionResult> RecentMatches() => Ok(await history.RecentAsync(HttpContext.RequestAborted));
 }
 
-/// <summary>Interne endpoints – eksponeres IKKE gennem API gatewayen.</summary>
+/// <summary>Serveradministration; kun admin-oversigten eksponeres gennem API gatewayen.</summary>
 [ApiController]
 [Route("api/servers")]
 public sealed class ServersController(ServerRegistry registry) : ControllerBase

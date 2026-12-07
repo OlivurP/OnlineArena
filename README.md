@@ -66,6 +66,8 @@ Indtast et nyt brugernavn og en adgangskode (mindst 6 tegn). Brugeren oprettes a
 | http://localhost:8080/api/servers | Registrerede gameservere og deres health (kræver admin-JWT) |
 | http://localhost:15672 | RabbitMQ management (`game` / `game-dev-password`) |
 
+Gameservernes registrering og heartbeat er interne endpoints og routes ikke gennem gatewayen.
+
 For at se serverstatus skal du logge ind via `POST /api/auth/login` med admin-brugeren og sende dens `accessToken` som `Authorization: Bearer <accessToken>` til `GET /api/servers`. Svaret indeholder bl.a. `isHealthy`, `currentPlayers` og `lastHeartbeatUtc`; kun admin-rollen har adgang.
 
 **Styring i klienten:** WASD/piletaster, **P** slår prediction til/fra, **I** slår interpolation til/fra
