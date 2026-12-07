@@ -76,15 +76,52 @@ jobs:
             ghcr.io/${{ github.repository_owner }}/onlinearena-${{ matrix.service }}:sha-${{ github.sha }}
             ghcr.io/${{ github.repository_owner }}/onlinearena-${{ matrix.service }}:main
 
-  deploy-staging:
+   deploy-staging:
     needs: [changes, images]
-    runs-on: ubuntu-latest
+    if: needs.changes.outputs.services != '[]'
+    runs-on: [self-hosted, local]
     environment: staging
-    strategy:
-      matrix:
-        service: ${{ fromJSON(needs.changes.outputs.services) }}
+    env:
+      JWT_SECRET: ${{ secrets.JWT_SECRET }}
+      INTERNAL_API_KEY: ${{ secrets.INTERNAL_API_KEY }}
+      RABBITMQ_PASSWORD: ${{ secrets.RABBITMQ_PASSWORD }}
+      SQLSERVER_PASSWORD: ${{ secrets.SQLSERVER_PASSWORD }}
+      SERVICES: ${{ needs.changes.outputs.services }}
+      TAG: sha-${{ github.sha }}
     steps:
-      - run: echo "Deploy ${{ matrix.service }} sha-${{ github.sha }} til staging"
+      - uses: actions/checkout@v4
+
+      - name: Log in to ghcr.io
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: $env:GH_TOKEN | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Pull and restart changed services
+        shell: pwsh
+        run: |
+          $map = @{
+            ApiGateway         = @{ Var = 'GATEWAY_TAG';     Compose = @('gateway') }
+            AuthService        = @{ Var = 'AUTH_TAG';        Compose = @('auth') }
+            MatchmakingService = @{ Var = 'MATCHMAKING_TAG'; Compose = @('matchmaking') }
+            StatsService       = @{ Var = 'STATS_TAG';       Compose = @('stats') }
+            GameServer         = @{ Var = 'GAMESERVER_TAG';  Compose = @('gameserver-1', 'gameserver-2') }
+          }
+          $targets = @()
+          foreach ($s in ($env:SERVICES | ConvertFrom-Json)) {
+            Set-Item "env:$($map[$s].Var)" $env:TAG
+            $targets += $map[$s].Compose
+          }
+          $files = @('-f', 'docker-compose.yml', '-f', 'docker-compose.ghcr.yml')
+          docker compose @files pull @targets
+          if ($LASTEXITCODE) { exit 1 }
+          docker compose @files up -d --no-build --no-deps --wait @targets
+          if ($LASTEXITCODE) { exit 1 }
+
+      - name: Log out
+        if: always()
+        shell: pwsh
+        run: docker logout ghcr.io
 
   deploy-production:
     needs: [changes, deploy-staging]
