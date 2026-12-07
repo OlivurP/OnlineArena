@@ -1,12 +1,12 @@
 <Solution>
-  <Folder Name="/src/">
-    <Project Path="src/Shared/Shared.csproj" />
-    <Project Path="src/ApiGateway/ApiGateway.csproj" />
-    <Project Path="src/AuthService/AuthService.csproj" />
-    <Project Path="src/MatchmakingService/MatchmakingService.csproj" />
-    <Project Path="src/StatsService/StatsService.csproj" />
-    <Project Path="src/GameServer/GameServer.csproj" />
-    <Project Path="src/GameClient/GameClient.csproj" />
+  <Folder Name="/services/">
+    <Project Path="services/Shared/Shared/Shared.csproj" />
+    <Project Path="services/ApiGateway/ApiGateway/ApiGateway.csproj" />
+    <Project Path="services/AuthService/AuthService/AuthService.csproj" />
+    <Project Path="services/MatchmakingService/MatchmakingService/MatchmakingService.csproj" />
+    <Project Path="services/StatsService/StatsService/StatsService.csproj" />
+    <Project Path="services/GameServer/GameServer/GameServer.csproj" />
+    <Project Path="services/GameClient/GameClient/GameClient.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/OnlineArena.Tests/OnlineArena.Tests.csproj" />

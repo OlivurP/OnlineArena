@@ -83,7 +83,7 @@ jobs:
           dotnet-version: '11.0.x'
       - name: Publish GameClient (win-x64)
         run: |
-          dotnet publish src/GameClient/GameClient.csproj -c Release -r win-x64 --self-contained false \
+          dotnet publish services/GameClient/GameClient/GameClient.csproj -c Release -r win-x64 --self-contained false \
             -p:Version=${{ needs.validate.outputs.version }} -o out/GameClient
           cd out && zip -r ../GameClient-win-x64.zip GameClient
       - uses: actions/upload-artifact@v4

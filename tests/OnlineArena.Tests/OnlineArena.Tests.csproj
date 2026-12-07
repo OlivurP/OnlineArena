@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
@@ -13,12 +13,12 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Shared\Shared.csproj" />
-    <ProjectReference Include="..\..\src\GameServer\GameServer.csproj" />
-    <ProjectReference Include="..\..\src\MatchmakingService\MatchmakingService.csproj" />
-    <ProjectReference Include="..\..\src\StatsService\StatsService.csproj" />
-    <ProjectReference Include="..\..\src\GameClient\GameClient.csproj" />
-    <ProjectReference Include="..\..\src\AuthService\AuthService.csproj" />
+    <ProjectReference Include="..\..\services\Shared\Shared\Shared.csproj" />
+    <ProjectReference Include="..\..\services\GameServer\GameServer\GameServer.csproj" />
+    <ProjectReference Include="..\..\services\MatchmakingService\MatchmakingService\MatchmakingService.csproj" />
+    <ProjectReference Include="..\..\services\StatsService\StatsService\StatsService.csproj" />
+    <ProjectReference Include="..\..\services\GameClient\GameClient\GameClient.csproj" />
+    <ProjectReference Include="..\..\services\AuthService\AuthService\AuthService.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

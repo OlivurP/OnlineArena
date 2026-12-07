@@ -2,5 +2,6 @@
 **/obj
 **/.vs
 tests/
+**/*.Tests
 .git
 .env
