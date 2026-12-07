@@ -67,6 +67,11 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Image name (lowercase)
+        run: |
+          OWNER='${{ github.repository_owner }}'
+          SERVICE='${{ matrix.service }}'
+          echo "IMAGE=ghcr.io/${OWNER,,}/onlinearena-${SERVICE,,}" >> "$GITHUB_ENV"     
       - uses: docker/build-push-action@v6
         with:
           context: .
