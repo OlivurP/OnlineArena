@@ -1,0 +1,119 @@
+name: GitHub Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version (fx 1.0.0)'
+        required: true
+        type: string
+      prerelease:
+        description: 'Mark as pre-release'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write    # needed to create tag and release
+  packages: write
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: check
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          VERSION="${VERSION#v}"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::'$VERSION' is not a valid semantic version (fx 1.0.0)"
+            exit 1
+          fi
+          if git rev-parse "v$VERSION" >/dev/null 2>&1; then
+            echo "::error::Tag v$VERSION already exists"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+  images:
+    needs: validate
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [ApiGateway, AuthService, MatchmakingService, StatsService, GameServer]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image name (lowercase)
+        run: |
+          OWNER='${{ github.repository_owner }}'
+          SERVICE='${{ matrix.service }}'
+          echo "IMAGE=ghcr.io/${OWNER,,}/onlinearena-${SERVICE,,}" >> "$GITHUB_ENV"
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          build-args: SERVICE=${{ matrix.service }}
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ needs.validate.outputs.version }}
+            ${{ env.IMAGE }}:latest
+
+  client:
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+      - name: Publish GameClient (win-x64)
+        run: |
+          dotnet publish src/GameClient/GameClient.csproj -c Release -r win-x64 --self-contained false \
+            -p:Version=${{ needs.validate.outputs.version }} -o out/GameClient
+          cd out && zip -r ../GameClient-win-x64.zip GameClient
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gameclient
+          path: GameClient-win-x64.zip
+
+  deploy-production:
+    needs: [validate, images, client]
+    runs-on: ubuntu-latest
+    environment: production      # waits for your approval
+    steps:
+      - run: echo "Deploy ${{ needs.validate.outputs.tag }} til production"
+
+  release:
+    needs: [validate, deploy-production]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: gameclient
+      - name: Create tag and GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.validate.outputs.tag }}
+        run: |
+          FLAGS=""
+          if [ "${{ inputs.prerelease }}" = "true" ]; then FLAGS="--prerelease"; fi
+          gh release create "$TAG" GameClient-win-x64.zip \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "$TAG" \
+            --generate-notes $FLAGS
