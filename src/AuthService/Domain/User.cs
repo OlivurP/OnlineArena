@@ -13,13 +13,13 @@ public sealed class User
     public DateTime? RefreshTokenExpiresUtc { get; set; }
 }
 
-/// <summary>Repository-abstraktion: in-memory nu, kan udskiftes med PostgreSQL/EF Core uden at ændre servicelaget.</summary>
 public interface IUserRepository
 {
     Task<User?> GetByUsernameAsync(string username);
     Task<User?> GetByRefreshTokenHashAsync(string refreshTokenHash);
     Task<bool> TryAddAsync(User user);
     Task UpdateAsync(User user);
+    Task<bool> TryRotateRefreshTokenAsync(Guid userId, string oldHash, string newHash, DateTime expiresUtc);
 }
 
 public sealed class InMemoryUserRepository : IUserRepository
@@ -56,5 +56,18 @@ public sealed class InMemoryUserRepository : IUserRepository
     {
         _users[user.Username] = user;
         return Task.CompletedTask;
+    }
+
+    public Task<bool> TryRotateRefreshTokenAsync(Guid userId, string oldHash, string newHash, DateTime expiresUtc)
+    {
+        lock (_users)
+        {
+            var user = _users.Values.FirstOrDefault(u => u.Id == userId && u.RefreshTokenHash == oldHash &&
+                u.RefreshTokenExpiresUtc > DateTime.UtcNow);
+            if (user is null) return Task.FromResult(false);
+            user.RefreshTokenHash = newHash;
+            user.RefreshTokenExpiresUtc = expiresUtc;
+            return Task.FromResult(true);
+        }
     }
 }

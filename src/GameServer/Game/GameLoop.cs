@@ -115,8 +115,20 @@ public sealed class GameLoop(
                         session.PendingInputs.Enqueue(input);
                     }
                     break;
+
+                case LeaveMessage:
+                    HandleLeave(item.From);
+                    break;
             }
         }
+    }
+
+    private void HandleLeave(IPEndPoint from)
+    {
+        if (!_sessions.Remove(from, out var session)) return;
+
+        _world.RemovePlayer(session.PlayerId);
+        logger.LogInformation("{Player} forlod matchen", session.Name);
     }
 
     private async Task HandleJoinAsync(IPEndPoint from, JoinMessage join, DateTime now, CancellationToken ct)
@@ -200,7 +212,7 @@ public sealed class GameLoop(
                 logger.LogInformation("Match {MatchId} startet", _matchId);
                 break;
 
-            case MatchPhase.Running when now >= _phaseEndsAtUtc || _sessions.Count == 0:
+            case MatchPhase.Running when now >= _phaseEndsAtUtc || _sessions.Count < _options.MinPlayersToStart:
                 var results = _world.Players
                     .OrderByDescending(p => p.Score)
                     .Select(p => new PlayerResult(p.Name, p.Score))

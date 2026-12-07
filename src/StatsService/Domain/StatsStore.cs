@@ -1,16 +1,21 @@
 using Microsoft.Extensions.Options;
 using Shared.Contracts;
+using Shared.Hosting;
 using Shared.Messaging;
 
 namespace StatsService.Domain;
 
 public sealed record PlayerStatsView(string Username, int MatchesPlayed, int Wins, int TotalScore, int BestScore);
 
-/// <summary>
-/// Read model (CQRS-query-side) bygget ud fra events. In-memory her; i produktion en database,
-/// hvor "processed message ids" gemmes i SAMME transaktion som statistikken.
-/// </summary>
-public sealed class StatsStore
+public interface IStatsStore
+{
+    Task<bool> ApplyAsync(MatchEnded match, CancellationToken ct = default);
+    Task<IReadOnlyList<PlayerStatsView>> LeaderboardAsync(int top, CancellationToken ct = default);
+    Task<PlayerStatsView?> GetAsync(string username, CancellationToken ct = default);
+}
+
+/// <summary>In-memory read model til tests.</summary>
+public sealed class StatsStore : IStatsStore
 {
     private readonly object _lock = new();
     private readonly HashSet<Guid> _processedMessages = [];
@@ -60,6 +65,10 @@ public sealed class StatsStore
         lock (_lock) return _players.GetValueOrDefault(username)?.ToView();
     }
 
+    public Task<bool> ApplyAsync(MatchEnded match, CancellationToken ct = default) => Task.FromResult(Apply(match));
+    public Task<IReadOnlyList<PlayerStatsView>> LeaderboardAsync(int top, CancellationToken ct = default) => Task.FromResult(Leaderboard(top));
+    public Task<PlayerStatsView?> GetAsync(string username, CancellationToken ct = default) => Task.FromResult(Get(username));
+
     private sealed class PlayerStats(string username)
     {
         public string Username { get; } = username;
@@ -73,19 +82,18 @@ public sealed class StatsStore
 }
 
 public sealed class MatchEndedConsumer(
-    StatsStore store,
+    IStatsStore store,
     IOptions<RabbitMqOptions> options,
     ILogger<MatchEndedConsumer> logger) : RabbitConsumerBase<MatchEnded>(options, logger)
 {
     protected override string QueueName => "stats.match-ended";
     protected override IReadOnlyList<string> RoutingKeys => [Topology.MatchEndedKey];
 
-    protected override Task HandleAsync(MatchEnded message, string routingKey, CancellationToken ct)
+    protected override async Task HandleAsync(MatchEnded message, string routingKey, CancellationToken ct)
     {
-        if (!store.Apply(message))
+        if (!await SqlServerHosting.RetrySqlServerAsync(() => store.ApplyAsync(message, ct), logger, ct))
         {
             logger.LogInformation("Dublet ignoreret: {MessageId}", message.MessageId);
         }
-        return Task.CompletedTask;
     }
 }
