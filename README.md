@@ -53,7 +53,7 @@ oprettes kun, hvis den ikke allerede findes; ændring af `ADMIN_PASSWORD` ændre
 Start derefter **to** klienter i hver sin terminal, fordi der skal to spillere til et match:
 
 ```bash
-dotnet run --project src/GameClient            # bruger http://localhost:8080
+dotnet run --project services/GameClient/GameClient            # bruger http://localhost:8080
 ```
 
 Indtast et nyt brugernavn og en adgangskode (mindst 6 tegn). Brugeren oprettes automatisk.
@@ -94,8 +94,8 @@ $env:SqlServer__Password = 'OnlineArena_dev_123!'
 ```
 
 Brug den valgte `SQLSERVER_PASSWORD`, hvis `.env` er konfigureret. Kør derefter hver service med
-`dotnet run --project src/<Service>`. Development-profilen bruger portene 5000–5003 og 5100.
-Start klienten med `dotnet run --project src/GameClient http://localhost:5000`.
+`dotnet run --project services/<Service>/<Service>`. Development-profilen bruger portene 5000–5003 og 5100.
+Start klienten med `dotnet run --project services/GameClient/GameClient http://localhost:5000`.
 OpenAPI/Scalar findes på `/scalar` på hver service i Development.
 
 > Lokalt kan du kun køre én gameserver ad gangen, medmindre du ændrer `GameServer__UdpPort`.
@@ -103,11 +103,12 @@ OpenAPI/Scalar findes på `/scalar` på hver service i Development.
 ## Tests
 
 ```bash
-dotnet test OnlineArena.slnx --filter "Category!=E2E"         # unit-, API-, UDP- og integrationstests
+dotnet test OnlineArena.slnx --filter "Category!=E2E"         # unit-, API-, UDP- og integrationstests (alle services)
+dotnet test services/AuthService/AuthService.Tests            # kun én service
 
 # End-to-end mod hele systemet (korte matches via overlay-filen)
 docker compose -f docker-compose.yml -f tests/e2e/docker-compose.e2e.yml up -d --build --wait
-E2E_GATEWAY_URL=http://localhost:8080 dotnet test tests/OnlineArena.Tests --filter "Category=E2E"
+E2E_GATEWAY_URL=http://localhost:8080 dotnet test tests/e2e/OnlineArena.E2E.Tests
 docker compose -f docker-compose.yml -f tests/e2e/docker-compose.e2e.yml down
 
 docker run --rm --network host -v "$PWD/tests/load:/scripts" grafana/k6 run /scripts/auth-rate-limit.js
@@ -123,11 +124,11 @@ E2E-testene springes over, medmindre `E2E_GATEWAY_URL` er sat.
 
 | Testtype | Hvor | Hvad testes |
 |---|---|---|
-| Unit | `tests/OnlineArena.Tests` | Spilregler, idempotens, matchmaking, tokens/JWT, outbox, prediction/reconciliation, codec |
-| API (in-process) | `tests/OnlineArena.Tests/Api` | Auth-, matchmaking- og stats-endpoints via `WebApplicationFactory`: autorisation, API-nøgle, validering, health |
-| Gameserver over UDP | `tests/OnlineArena.Tests/GameLoopUdpTests.cs` | Rigtigt game loop over UDP med styret tid: join/JWT-afvisning, fuld server, reconnect, input-begrænsning, timeout, ugyldige pakker, match-livscyklus og events |
-| Integration (`Integration`) | `tests/OnlineArena.Tests/Messaging`, `SqlServerPersistenceTests.cs` | RabbitMQ- og SQL Server-containere (Testcontainers): pub/sub, retry, outbox, persistens, idempotens og tokenrotation |
-| E2E (`E2E`) | `tests/OnlineArena.Tests/E2E` + CI-jobbet `e2e-test` | Registrér → kø → match over UDP → MatchEnded via RabbitMQ → statistik, alt gennem gatewayen |
+| Unit | `services/<Service>/<Service>.Tests` | Spilregler, idempotens, matchmaking, tokens/JWT, outbox, prediction/reconciliation, codec |
+| API (in-process) | `services/*/*.Tests/Api`, `tests/OnlineArena.TestSupport/Api` | Auth-, matchmaking- og stats-endpoints via `WebApplicationFactory`: autorisation, API-nøgle, validering, health |
+| Gameserver over UDP | `services/GameServer/GameServer.Tests/GameLoopUdpTests.cs` | Rigtigt game loop over UDP med styret tid: join/JWT-afvisning, fuld server, reconnect, input-begrænsning, timeout, ugyldige pakker, match-livscyklus og events |
+| Integration (`Integration`) | `services/*/*.Tests/Messaging`, `services/*/*.Tests/SqlServerPersistenceTests.cs` | RabbitMQ- og SQL Server-containere (Testcontainers): pub/sub, retry, outbox, persistens, idempotens og tokenrotation |
+| E2E (`E2E`) | `tests/e2e/OnlineArena.E2E.Tests` + CI-jobbet `e2e-test` | Registrér → kø → match over UDP → MatchEnded via RabbitMQ → statistik, alt gennem gatewayen |
 | Load/adfærd | `tests/load/auth-rate-limit.js` (k6) | Gatewayens rate limit (10 × 200/401, 2 × 429) |
 | Smoke | `.github/workflows/ci.yml` | Hele systemet startes med `compose --wait` og kaldes gennem gatewayen |
 | *Forslag* | – | Pact contract tests (gameserver ↔ matchmaking) |
@@ -136,13 +137,13 @@ E2E-testene springes over, medmindre `E2E_GATEWAY_URL` er sat.
 
 | Begreb | Fil |
 |---|---|
-| REST, DTO'er, statuskoder, OpenAPI/Scalar | `src/*/Controllers/*.cs` |
-| API key (service-til-service) | `src/Shared/Auth/InternalApiKeyAttribute.cs` |
-| JWT, roller, refresh tokens med rotation | `src/AuthService/Services/*.cs`, `src/Shared/Auth/JwtOptions.cs` |
-| API gateway + rate limiting (fixed/sliding window, partitioner) | `src/ApiGateway/Program.cs` |
-| Typed client + Polly (retry, backoff, jitter, circuit breaker, timeout) | `src/GameServer/Program.cs`, `Networking/MatchmakingClient.cs` |
+| REST, DTO'er, statuskoder, OpenAPI/Scalar | `services/*/*/Controllers/*.cs` |
+| API key (service-til-service) | `services/Shared/Shared/Auth/InternalApiKeyAttribute.cs` |
+| JWT, roller, refresh tokens med rotation | `services/AuthService/AuthService/Services/*.cs`, `services/Shared/Shared/Auth/JwtOptions.cs` |
+| API gateway + rate limiting (fixed/sliding window, partitioner) | `services/ApiGateway/ApiGateway/Program.cs` |
+| Typed client + Polly (retry, backoff, jitter, circuit breaker, timeout) | `services/GameServer/GameServer/Program.cs`, `Networking/MatchmakingClient.cs` |
 | Service discovery: self-registration + health-check-invoker | `MatchmakingService/Domain/ServerRegistry.cs`, `Workers/Workers.cs` |
-| Liveness/readiness | `src/Shared/Hosting/HealthAndLogging.cs` |
+| Liveness/readiness | `services/Shared/Shared/Hosting/HealthAndLogging.cs` |
 | Topic exchange, publish/subscribe (to køer, samme event) | `Shared/Messaging/*`, begge `MatchEndedConsumer` |
 | Publisher confirms, persistente beskeder | `Shared/Messaging/EventPublisher.cs` |
 | Manuel ack, prefetch, dead-letter queue / invalid message channel | `Shared/Messaging/RabbitConsumerBase.cs` |

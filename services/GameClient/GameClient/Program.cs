@@ -1,7 +1,7 @@
 using System.Net.Http.Headers;
 using GameClient;
 
-// Brug: dotnet run --project src/GameClient [gateway-url]
+// Brug: dotnet run --project services/GameClient/GameClient [gateway-url]
 var gatewayUrl = args.Length > 0 ? args[0] : "http://localhost:8080";
 using var http = new HttpClient { BaseAddress = new Uri(gatewayUrl.TrimEnd('/') + "/") };
 
