@@ -2,60 +2,96 @@ name: Release
 
 on:
   push:
-    tags: ['v*.*.*']
+    branches: [main]
+  workflow_dispatch:          # manual run: deploy one chosen service
+    inputs:
+      service:
+        description: 'Service to deploy'
+        required: true
+        type: choice
+        options: [ApiGateway, AuthService, MatchmakingService, StatsService, GameServer]
 
 permissions:
-  contents: write
+  contents: read
   packages: write
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      services: ${{ steps.result.outputs.services }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            shared: &shared
+              - 'src/Shared/**'
+              - 'Dockerfile'
+              - 'Directory.Build.props'
+            ApiGateway:
+              - *shared
+              - 'src/ApiGateway/**'
+            AuthService:
+              - *shared
+              - 'src/AuthService/**'
+            MatchmakingService:
+              - *shared
+              - 'src/MatchmakingService/**'
+            StatsService:
+              - *shared
+              - 'src/StatsService/**'
+            GameServer:
+              - *shared
+              - 'src/GameServer/**'
+      - id: result
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo 'services=["${{ inputs.service }}"]' >> "$GITHUB_OUTPUT"
+          else
+            echo "services=$(echo '${{ steps.filter.outputs.changes }}' | jq -c 'map(select(. != "shared"))')" >> "$GITHUB_OUTPUT"
+          fi
+
   images:
+    needs: changes
+    if: needs.changes.outputs.services != '[]'
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        service: [ApiGateway, AuthService, MatchmakingService, StatsService, GameServer]
+        service: ${{ fromJSON(needs.changes.outputs.services) }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: docker/login-action@v4
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - id: meta
-        uses: docker/metadata-action@v6
-        with:
-          images: ghcr.io/${{ github.repository_owner }}/onlinearena-${{ matrix.service }}
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=sha
-      - uses: docker/build-push-action@v7
+      - uses: docker/build-push-action@v6
         with:
           context: .
           build-args: SERVICE=${{ matrix.service }}
           push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/onlinearena-${{ matrix.service }}:sha-${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/onlinearena-${{ matrix.service }}:main
 
   deploy-staging:
-    needs: images
+    needs: [changes, images]
     runs-on: ubuntu-latest
     environment: staging
+    strategy:
+      matrix:
+        service: ${{ fromJSON(needs.changes.outputs.services) }}
     steps:
-      - run: echo "Deploy ${{ github.ref_name }} til staging (fx kubectl set image / helm upgrade)"
+      - run: echo "Deploy ${{ matrix.service }} sha-${{ github.sha }} til staging"
 
   deploy-production:
-    needs: deploy-staging
+    needs: [changes, deploy-staging]
     runs-on: ubuntu-latest
-    environment: production   # venter på manuel godkendelse
+    environment: production
+    strategy:
+      matrix:
+        service: ${{ fromJSON(needs.changes.outputs.services) }}
     steps:
-      - run: echo "Deploy ${{ github.ref_name }} til production (blue/green eller canary)"
-
-  github-release:
-    needs: deploy-production
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - run: gh release create "${{ github.ref_name }}" --generate-notes
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: echo "Deploy ${{ matrix.service }} sha-${{ github.sha }} til production"
