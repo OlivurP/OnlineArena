@@ -10,6 +10,7 @@ namespace Shared.Protocol;
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(JoinMessage), "join")]
 [JsonDerivedType(typeof(InputMessage), "input")]
+[JsonDerivedType(typeof(LeaveMessage), "leave")]
 [JsonDerivedType(typeof(WelcomeMessage), "welcome")]
 [JsonDerivedType(typeof(RejectedMessage), "rejected")]
 [JsonDerivedType(typeof(SnapshotMessage), "snapshot")]
@@ -21,6 +22,9 @@ public sealed record JoinMessage(string Token) : NetMessage;
 
 /// <summary>Klient -> server: kun INPUT (ikke position). Serveren er autoritativ.</summary>
 public sealed record InputMessage(int Sequence, float Dx, float Dy) : NetMessage;
+
+/// <summary>Klient -> server: spilleren forlader sessionen.</summary>
+public sealed record LeaveMessage : NetMessage;
 
 public sealed record WelcomeMessage(string PlayerId, int TickRate) : NetMessage;
 

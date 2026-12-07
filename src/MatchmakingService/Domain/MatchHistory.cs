@@ -2,8 +2,14 @@ namespace MatchmakingService.Domain;
 
 public sealed record MatchSummary(Guid MatchId, string ServerId, string? Winner, int Players, DateTime EndedAtUtc);
 
-/// <summary>Seneste afsluttede matches – bygget ud fra MatchEnded-events (eventual consistency).</summary>
-public sealed class MatchHistory
+public interface IMatchHistory
+{
+    Task<bool> TryAddAsync(MatchSummary summary, CancellationToken ct = default);
+    Task<IReadOnlyList<MatchSummary>> RecentAsync(CancellationToken ct = default);
+}
+
+/// <summary>In-memory matchhistorik til tests.</summary>
+public sealed class MatchHistory : IMatchHistory
 {
     private const int MaxEntries = 50;
     private readonly object _lock = new();
@@ -25,4 +31,7 @@ public sealed class MatchHistory
     {
         lock (_lock) return _matches.ToList();
     }
+
+    public Task<bool> TryAddAsync(MatchSummary summary, CancellationToken ct = default) => Task.FromResult(TryAdd(summary));
+    public Task<IReadOnlyList<MatchSummary>> RecentAsync(CancellationToken ct = default) => Task.FromResult(Recent());
 }

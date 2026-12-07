@@ -13,7 +13,16 @@ builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddSingleton<ServerRegistry>();
 builder.Services.AddSingleton<MatchmakingQueue>();
-builder.Services.AddSingleton<MatchHistory>();
+if (builder.Environment.IsEnvironment("Testing"))
+{
+    builder.Services.AddSingleton<MatchHistory>();
+    builder.Services.AddSingleton<IMatchHistory>(sp => sp.GetRequiredService<MatchHistory>());
+}
+else
+{
+    builder.Services.AddSqlServer(builder.Configuration);
+    builder.Services.AddSingleton<IMatchHistory, SqlServerMatchHistory>();
+}
 
 builder.Services.AddHostedService<HealthCheckInvoker>();
 builder.Services.AddHostedService<MatchmakerWorker>();
@@ -29,6 +38,9 @@ builder.Services.AddOpenApi();
 builder.Services.AddGameHealthChecks();
 
 var app = builder.Build();
+
+if (!app.Environment.IsEnvironment("Testing"))
+    await app.Services.InitializeSqlServerAsync("matchmaking", SqlServerMatchHistory.Schema);
 
 if (app.Environment.IsDevelopment())
 {

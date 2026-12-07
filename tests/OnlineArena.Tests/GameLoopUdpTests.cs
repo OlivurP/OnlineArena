@@ -284,6 +284,35 @@ public class GameLoopUdpTests
     }
 
     [Fact]
+    public async Task PlayerLeavingDuringMatch_EndsMatchForRemainingPlayers()
+    {
+        await using var server = await GameLoopHarness.StartAsync(o =>
+        {
+            o.MinPlayersToStart = 2;
+            o.MatchDurationSeconds = 90;
+            o.IntermissionSeconds = 1;
+        });
+        await using var alice = server.CreateClient();
+        await using var bob = server.CreateClient();
+
+        await server.JoinAsync(alice, TestJwt.CreateAccessToken("alice"));
+        await server.JoinAsync(bob, TestJwt.CreateAccessToken("bob"));
+        await server.PumpUntilReceivedAsync<SnapshotMessage>(bob, s => s.Phase == nameof(MatchPhase.Running));
+        Assert.True(server.Outbox.Reader.TryRead(out var startedItem));
+        Assert.Equal(Topology.MatchStartedKey, startedItem.RoutingKey);
+
+        await alice.SendAsync(new LeaveMessage());
+        var ended = await server.PumpUntilReceivedAsync<MatchEndedMessage>(bob);
+        var snapshot = await server.PumpUntilReceivedAsync<SnapshotMessage>(bob, s => s.Phase == nameof(MatchPhase.Intermission));
+
+        Assert.Equal(1, server.State.CurrentPlayers);
+        Assert.Single(snapshot.Players);
+        Assert.Equal("bob", Assert.Single(ended.Results).Username);
+        Assert.True(server.Outbox.Reader.TryRead(out var endedItem));
+        Assert.Equal(Topology.MatchEndedKey, endedItem.RoutingKey);
+    }
+
+    [Fact]
     public async Task FullMatchLifecycle_PublishesEventsAndNotifiesPlayers()
     {
         await using var server = await GameLoopHarness.StartAsync(o =>

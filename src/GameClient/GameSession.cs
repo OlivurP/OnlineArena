@@ -12,8 +12,11 @@ namespace GameClient;
 /// </summary>
 internal sealed class GameSession(string host, int port, string accessToken)
 {
-    private static readonly TimeSpan InputInterval = TimeSpan.FromMilliseconds(50);   // 20 Hz input
-    private static readonly TimeSpan RenderInterval = TimeSpan.FromMilliseconds(100);
+    private static readonly TimeSpan InputInterval = TimeSpan.FromMilliseconds(50);   // matches the 20 Hz server tick
+    private static readonly TimeSpan InputPollInterval = TimeSpan.FromMilliseconds(5);
+    private static readonly TimeSpan RenderInterval = TimeSpan.FromMilliseconds(50);
+    private static readonly TimeSpan HeartbeatInterval = TimeSpan.FromMilliseconds(250);
+    private const int MaxInputsPerBatch = 4;
     private static readonly TimeSpan InterpolationDelay = TimeSpan.FromMilliseconds(100); // ~2 ticks
 
     private readonly object _lock = new();
@@ -53,26 +56,49 @@ internal sealed class GameSession(string host, int port, string accessToken)
 
         Console.Clear();
         Console.CursorVisible = false;
-        var nextRender = DateTime.UtcNow;
+        var pendingInputs = new Queue<InputMessage>();
+        var now = DateTime.UtcNow;
+        var nextInputSend = now;
+        var nextHeartbeat = now + HeartbeatInterval;
+        var nextRender = now;
 
         try
         {
             while (true)
             {
-                var (dx, dy, quit) = ReadInput();
-                if (quit) break;
+                var moves = ReadInput(out var quit);
+                foreach (var (dx, dy) in moves)
+                {
+                    var input = new InputMessage(++_sequence, dx, dy);
+                    lock (_lock) _me.ApplyLocal(input.Sequence, input.Dx, input.Dy);
+                    pendingInputs.Enqueue(input);
+                }
+                if (quit)
+                {
+                    await SendAsync(new LeaveMessage());
+                    break;
+                }
 
-                _sequence++;
-                lock (_lock) _me.ApplyLocal(_sequence, dx, dy);
-                await SendAsync(new InputMessage(_sequence, dx, dy)); // sendes også ved (0,0) = heartbeat
+                now = DateTime.UtcNow;
+                if (pendingInputs.Count > 0 && now >= nextInputSend)
+                {
+                    for (var i = 0; i < MaxInputsPerBatch && pendingInputs.TryDequeue(out var input); i++)
+                        await SendAsync(input);
+                    nextInputSend = now + InputInterval;
+                }
+                else if (pendingInputs.Count == 0 && now >= nextHeartbeat)
+                {
+                    await SendAsync(new InputMessage(++_sequence, 0, 0));
+                    nextHeartbeat = now + HeartbeatInterval;
+                }
 
-                if (DateTime.UtcNow >= nextRender)
+                if (now >= nextRender)
                 {
                     Render();
                     nextRender = DateTime.UtcNow + RenderInterval;
                 }
 
-                await Task.Delay(InputInterval);
+                await Task.Delay(InputPollInterval);
             }
         }
         finally
@@ -84,24 +110,24 @@ internal sealed class GameSession(string host, int port, string accessToken)
         }
     }
 
-    private (float Dx, float Dy, bool Quit) ReadInput()
+    private List<(float Dx, float Dy)> ReadInput(out bool quit)
     {
-        float dx = 0, dy = 0;
-        var quit = false;
+        var moves = new List<(float Dx, float Dy)>();
+        quit = false;
         while (Console.KeyAvailable)
         {
             switch (Console.ReadKey(intercept: true).Key)
             {
-                case ConsoleKey.W or ConsoleKey.UpArrow: dy = -1; break;
-                case ConsoleKey.S or ConsoleKey.DownArrow: dy = 1; break;
-                case ConsoleKey.A or ConsoleKey.LeftArrow: dx = -1; break;
-                case ConsoleKey.D or ConsoleKey.RightArrow: dx = 1; break;
+                case ConsoleKey.W or ConsoleKey.UpArrow: moves.Add((0, -1)); break;
+                case ConsoleKey.S or ConsoleKey.DownArrow: moves.Add((0, 1)); break;
+                case ConsoleKey.A or ConsoleKey.LeftArrow: moves.Add((-1, 0)); break;
+                case ConsoleKey.D or ConsoleKey.RightArrow: moves.Add((1, 0)); break;
                 case ConsoleKey.P: _prediction = !_prediction; break;
                 case ConsoleKey.I: _interpolation = !_interpolation; break;
                 case ConsoleKey.Q or ConsoleKey.Escape: quit = true; break;
             }
         }
-        return (dx, dy, quit);
+        return moves;
     }
 
     private async Task ReceiveLoopAsync(CancellationToken ct)

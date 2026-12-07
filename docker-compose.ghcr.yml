@@ -1,0 +1,13 @@
+services:
+  gateway:
+    image: ghcr.io/olivurp/onlinearena-apigateway:${GATEWAY_TAG:-main}
+  auth:
+    image: ghcr.io/olivurp/onlinearena-authservice:${AUTH_TAG:-main}
+  matchmaking:
+    image: ghcr.io/olivurp/onlinearena-matchmakingservice:${MATCHMAKING_TAG:-main}
+  stats:
+    image: ghcr.io/olivurp/onlinearena-statsservice:${STATS_TAG:-main}
+  gameserver-1:
+    image: ghcr.io/olivurp/onlinearena-gameserver:${GAMESERVER_TAG:-main}
+  gameserver-2:
+    image: ghcr.io/olivurp/onlinearena-gameserver:${GAMESERVER_TAG:-main}

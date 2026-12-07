@@ -1,6 +1,7 @@
 using MatchmakingService.Domain;
 using Microsoft.Extensions.Options;
 using Shared.Contracts;
+using Shared.Hosting;
 using Shared.Messaging;
 
 namespace MatchmakingService.Workers;
@@ -63,17 +64,17 @@ public sealed class MatchmakerWorker(MatchmakingQueue queue) : BackgroundService
 /// Det er publish/subscribe: gameserveren kender ingen af sine consumers.
 /// </summary>
 public sealed class MatchEndedConsumer(
-    MatchHistory history,
+    IMatchHistory history,
     IOptions<RabbitMqOptions> options,
     ILogger<MatchEndedConsumer> logger) : RabbitConsumerBase<MatchEnded>(options, logger)
 {
     protected override string QueueName => "matchmaking.match-ended";
     protected override IReadOnlyList<string> RoutingKeys => [Topology.MatchEndedKey];
 
-    protected override Task HandleAsync(MatchEnded message, string routingKey, CancellationToken ct)
+    protected override async Task HandleAsync(MatchEnded message, string routingKey, CancellationToken ct)
     {
         var winner = message.Results.OrderByDescending(r => r.Score).FirstOrDefault()?.Username;
-        history.TryAdd(new MatchSummary(message.MatchId, message.ServerId, winner, message.Results.Count, message.OccurredAtUtc));
-        return Task.CompletedTask;
+        var summary = new MatchSummary(message.MatchId, message.ServerId, winner, message.Results.Count, message.OccurredAtUtc);
+        await SqlServerHosting.RetrySqlServerAsync(() => history.TryAddAsync(summary, ct), logger, ct);
     }
 }

@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using OnlineArena.Tests.Infrastructure;
+using Shared.Auth;
 using Shared.Contracts;
 using Shared.Hosting;
 using Shared.Protocol;
@@ -105,11 +106,30 @@ public sealed class EndToEndTests : IDisposable
     }
 
     [E2EFact]
+    public async Task Gateway_ServerListingRequiresAdmin()
+    {
+        var anonymousResponse = await _gateway.GetAsync("/api/servers");
+        var player = await RegisterAsync(NewUsername());
+        using var playerHttp = player.Http;
+        var playerResponse = await playerHttp.GetAsync("/api/servers");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymousResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, playerResponse.StatusCode);
+    }
+
+    [E2EFact]
     public async Task Gateway_DoesNotExposeInternalServerEndpoints()
     {
-        var response = await _gateway.GetAsync("/api/servers");
+        using var register = new HttpRequestMessage(HttpMethod.Post, "/api/servers/register");
+        using var heartbeat = new HttpRequestMessage(HttpMethod.Post, "/api/servers/test-server/heartbeat");
+        register.Headers.Add(InternalApiKeyAttribute.HeaderName, "test-key");
+        heartbeat.Headers.Add(InternalApiKeyAttribute.HeaderName, "test-key");
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        var registerResponse = await _gateway.SendAsync(register);
+        var heartbeatResponse = await _gateway.SendAsync(heartbeat);
+
+        Assert.Equal(HttpStatusCode.NotFound, registerResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, heartbeatResponse.StatusCode);
     }
 
     [E2EFact]

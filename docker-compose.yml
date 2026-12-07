@@ -8,6 +8,10 @@ x-common-env: &common-env
   RabbitMq__UserName: ${RABBITMQ_USER:-game}
   RabbitMq__Password: ${RABBITMQ_PASSWORD:-game-dev-password}
 
+x-sqlserver-env: &sqlserver-env
+  ConnectionStrings__SqlServer: "Server=sqlserver,1433;Database=arena;User ID=sa;Encrypt=True;TrustServerCertificate=True"
+  SqlServer__Password: ${SQLSERVER_PASSWORD:-OnlineArena_dev_123!}
+
 x-http-health: &http-health
   test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/health/ready"]
   interval: 5s
@@ -16,6 +20,23 @@ x-http-health: &http-health
   start_period: 5s
 
 services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${SQLSERVER_PASSWORD:-OnlineArena_dev_123!}
+    ports:
+      - "127.0.0.1:1433:1433"
+    volumes:
+      - sqlserver-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
   rabbitmq:
     image: rabbitmq:4-management
     environment:
@@ -34,23 +55,29 @@ services:
   auth:
     build: { context: ., args: { SERVICE: AuthService } }
     environment:
-      <<: *common-env
+      <<: [*common-env, *sqlserver-env]
       Seed__AdminPassword: ${ADMIN_PASSWORD:-admin123}
     healthcheck: *http-health
+    depends_on:
+      sqlserver: { condition: service_healthy }
 
   matchmaking:
     build: { context: ., args: { SERVICE: MatchmakingService } }
-    environment: *common-env
+    environment:
+      <<: [*common-env, *sqlserver-env]
     healthcheck: *http-health
     depends_on:
       rabbitmq: { condition: service_healthy }
+      sqlserver: { condition: service_healthy }
 
   stats:
     build: { context: ., args: { SERVICE: StatsService } }
-    environment: *common-env
+    environment:
+      <<: [*common-env, *sqlserver-env]
     healthcheck: *http-health
     depends_on:
       rabbitmq: { condition: service_healthy }
+      sqlserver: { condition: service_healthy }
 
   gateway:
     build: { context: ., args: { SERVICE: ApiGateway } }
@@ -97,3 +124,4 @@ services:
 
 volumes:
   rabbitmq-data:
+  sqlserver-data:

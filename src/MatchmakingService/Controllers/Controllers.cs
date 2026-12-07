@@ -9,7 +9,7 @@ namespace MatchmakingService.Controllers;
 [ApiController]
 [Route("api/matchmaking")]
 [Authorize]
-public sealed class MatchmakingController(MatchmakingQueue queue, MatchHistory history) : ControllerBase
+public sealed class MatchmakingController(MatchmakingQueue queue, IMatchHistory history) : ControllerBase
 {
     private string Username => User.Identity?.Name ?? throw new InvalidOperationException("Token mangler name-claim");
 
@@ -48,10 +48,10 @@ public sealed class MatchmakingController(MatchmakingQueue queue, MatchHistory h
     [HttpGet("recent-matches")]
     [EndpointSummary("Seneste afsluttede matches")]
     [ProducesResponseType<IReadOnlyList<MatchSummary>>(StatusCodes.Status200OK)]
-    public IActionResult RecentMatches() => Ok(history.Recent());
+    public async Task<IActionResult> RecentMatches() => Ok(await history.RecentAsync(HttpContext.RequestAborted));
 }
 
-/// <summary>Interne endpoints – eksponeres IKKE gennem API gatewayen.</summary>
+/// <summary>Serveradministration; kun admin-oversigten eksponeres gennem API gatewayen.</summary>
 [ApiController]
 [Route("api/servers")]
 public sealed class ServersController(ServerRegistry registry) : ControllerBase

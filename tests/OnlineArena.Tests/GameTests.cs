@@ -113,6 +113,8 @@ public class NetCodecTests
         var bytes = NetCodec.Encode(new InputMessage(7, 1, -1));
         var decoded = Assert.IsType<InputMessage>(NetCodec.Decode(bytes));
         Assert.Equal(7, decoded.Sequence);
+
+        Assert.IsType<LeaveMessage>(NetCodec.Decode(NetCodec.Encode(new LeaveMessage())));
     }
 
     [Fact]

@@ -53,7 +53,13 @@ public sealed class AccountService(IUserRepository users, TokenService tokens) :
             return new AuthResult(AuthStatus.InvalidRefreshToken);
         }
 
-        return new AuthResult(AuthStatus.Success, await IssueTokensAsync(user));
+        var (accessToken, expiresAt) = tokens.CreateAccessToken(user);
+        var newRefreshToken = TokenService.CreateRefreshToken();
+        var rotated = await users.TryRotateRefreshTokenAsync(user.Id, TokenService.Hash(refreshToken),
+            TokenService.Hash(newRefreshToken), DateTime.UtcNow.Add(tokens.RefreshTokenLifetime));
+        return rotated
+            ? new AuthResult(AuthStatus.Success, new TokenResponse(accessToken, newRefreshToken, expiresAt))
+            : new AuthResult(AuthStatus.InvalidRefreshToken);
     }
 
     private async Task<TokenResponse> IssueTokensAsync(User user)
