@@ -1,24 +1,24 @@
 services:
   gateway:
     build:
-      cache_from: [type=gha,scope=gateway]
-      cache_to: [type=gha,scope=gateway,mode=max]
+      cache_from: ["type=gha,scope=gateway"]
+      cache_to: ["type=gha,scope=gateway,mode=max"]
   auth:
     build:
-      cache_from: [type=gha,scope=auth]
-      cache_to: [type=gha,scope=auth,mode=max]
+      cache_from: ["type=gha,scope=auth"]
+      cache_to: ["type=gha,scope=auth,mode=max"]
   matchmaking:
     build:
-      cache_from: [type=gha,scope=matchmaking]
-      cache_to: [type=gha,scope=matchmaking,mode=max]
+      cache_from: ["type=gha,scope=matchmaking"]
+      cache_to: ["type=gha,scope=matchmaking,mode=max"]
   stats:
     build:
-      cache_from: [type=gha,scope=stats]
-      cache_to: [type=gha,scope=stats,mode=max]
+      cache_from: ["type=gha,scope=stats"]
+      cache_to: ["type=gha,scope=stats,mode=max"]
   gameserver-1:
     build:
-      cache_from: [type=gha,scope=gameserver]
-      cache_to: [type=gha,scope=gameserver,mode=max]
+      cache_from: ["type=gha,scope=gameserver"]
+      cache_to: ["type=gha,scope=gameserver,mode=max"]
   gameserver-2:
     build:
-      cache_from: [type=gha,scope=gameserver]
+      cache_from: ["type=gha,scope=gameserver"]
