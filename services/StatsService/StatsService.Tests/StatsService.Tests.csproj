@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.0" />
+    <PackageReference Include="Testcontainers.MsSql" Version="4.17.0" />
+    <PackageReference Include="Testcontainers.RabbitMq" Version="4.17.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\StatsService\StatsService.csproj" />
+    <ProjectReference Include="..\..\MatchmakingService\MatchmakingService\MatchmakingService.csproj" />
+    <ProjectReference Include="..\..\GameServer\GameServer\GameServer.csproj" />
+    <ProjectReference Include="..\..\..\tests\OnlineArena.TestSupport\OnlineArena.TestSupport.csproj" />
+  </ItemGroup>
+</Project>

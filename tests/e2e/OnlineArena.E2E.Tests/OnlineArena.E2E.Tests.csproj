@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+	<IsPackable>false</IsPackable>
+	<IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+	<ProjectReference Include="..\..\OnlineArena.TestSupport\OnlineArena.TestSupport.csproj" />
+	<ProjectReference Include="..\..\..\services\Shared\Shared\Shared.csproj" />
+	<ProjectReference Include="..\..\..\services\StatsService\StatsService\StatsService.csproj" />
+  </ItemGroup>
+</Project>

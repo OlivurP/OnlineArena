@@ -1,19 +1,38 @@
 <Solution>
-  <Folder Name="/services/">
-    <Project Path="services/Shared/Shared/Shared.csproj" />
-    <Project Path="services/ApiGateway/ApiGateway/ApiGateway.csproj" />
-    <Project Path="services/AuthService/AuthService/AuthService.csproj" />
-    <Project Path="services/MatchmakingService/MatchmakingService/MatchmakingService.csproj" />
-    <Project Path="services/StatsService/StatsService/StatsService.csproj" />
-    <Project Path="services/GameServer/GameServer/GameServer.csproj" />
-    <Project Path="services/GameClient/GameClient/GameClient.csproj" />
+  <Folder Name="/services/ApiGateway/">
+	<Project Path="services/ApiGateway/ApiGateway/ApiGateway.csproj" />
+  </Folder>
+  <Folder Name="/services/AuthService/">
+	<Project Path="services/AuthService/AuthService/AuthService.csproj" />
+	<Project Path="services/AuthService/AuthService.Tests/AuthService.Tests.csproj" />
+  </Folder>
+  <Folder Name="/services/GameClient/">
+	<Project Path="services/GameClient/GameClient/GameClient.csproj" />
+	<Project Path="services/GameClient/GameClient.Tests/GameClient.Tests.csproj" />
+  </Folder>
+  <Folder Name="/services/GameServer/">
+	<Project Path="services/GameServer/GameServer/GameServer.csproj" />
+	<Project Path="services/GameServer/GameServer.Tests/GameServer.Tests.csproj" />
+  </Folder>
+  <Folder Name="/services/MatchmakingService/">
+	<Project Path="services/MatchmakingService/MatchmakingService/MatchmakingService.csproj" />
+	<Project Path="services/MatchmakingService/MatchmakingService.Tests/MatchmakingService.Tests.csproj" />
+  </Folder>
+  <Folder Name="/services/Shared/">
+	<Project Path="services/Shared/Shared/Shared.csproj" />
+	<Project Path="services/Shared/Shared.Tests/Shared.Tests.csproj" />
+  </Folder>
+  <Folder Name="/services/StatsService/">
+	<Project Path="services/StatsService/StatsService/StatsService.csproj" />
+	<Project Path="services/StatsService/StatsService.Tests/StatsService.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/OnlineArena.Tests/OnlineArena.Tests.csproj" />
+	<Project Path="tests/OnlineArena.TestSupport/OnlineArena.TestSupport.csproj" />
+	<Project Path="tests/e2e/OnlineArena.E2E.Tests/OnlineArena.E2E.Tests.csproj" />
   </Folder>
   <Folder Name="/Solution Items/">
-    <File Path="docker-compose.yml" />
-    <File Path="Dockerfile" />
-    <File Path="README.md" />
+	<File Path="docker-compose.yml" />
+	<File Path="Dockerfile" />
+	<File Path="README.md" />
   </Folder>
 </Solution>
