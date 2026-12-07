@@ -13,7 +13,7 @@ jobs:
       services: ${{ steps.detect.outputs.services }}
       any: ${{ steps.detect.outputs.any }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - id: detect
@@ -38,12 +38,13 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '11.0.x'
-      - name: Unit- og integrationstests for ${{ matrix.service }}
+      - name: Byg og test ${{ matrix.service }}
         run: |
           S='${{ matrix.service }}'
           P="services/$S/$S.Tests"
           if [ ! -d "$P" ]; then
-            echo "Ingen tests for $S"
+            echo "Ingen tests for $S - bygger kun projektet"
+            dotnet build "services/$S/$S" -c Release
             exit 0
           fi
           export REQUIRE_DOCKER_TESTS=$(jq -r '.requireDocker // false' "services/$S/ci.json")
@@ -53,32 +54,46 @@ jobs:
     needs: [changes, test]
     if: needs.changes.outputs.any == 'true'
     runs-on: ubuntu-latest
+    env:
+      COMPOSE_FILES: -f docker-compose.yml -f docker-compose.ci.yml -f tests/e2e/docker-compose.e2e.yml
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '11.0.x'
-      - name: Byg og start hele systemet (korte matches)
-        run: docker compose -f docker-compose.yml -f tests/e2e/docker-compose.e2e.yml up -d --build --wait
+      - uses: docker/setup-buildx-action@v3
+        id: buildx
+      - uses: crazy-max/ghaction-github-runtime@v3
+      - name: Byg (med cache) og start hele systemet (korte matches)
+        env:
+          BUILDX_BUILDER: ${{ steps.buildx.outputs.name }}
+        run: docker compose $COMPOSE_FILES up -d --build --wait
       - name: End-to-end tests gennem gateway og UDP
         env:
           E2E_GATEWAY_URL: http://localhost:8080
         run: dotnet test tests/e2e/OnlineArena.E2E.Tests -c Release --logger "trx;LogFileName=e2e-results.trx"
       - name: Logs ved fejl
         if: failure()
-        run: docker compose -f docker-compose.yml -f tests/e2e/docker-compose.e2e.yml logs
+        run: docker compose $COMPOSE_FILES logs
       - name: Ryd op
         if: always()
-        run: docker compose -f docker-compose.yml -f tests/e2e/docker-compose.e2e.yml down -v
+        run: docker compose $COMPOSE_FILES down -v
 
   docker-smoke-test:
     needs: [changes, test]
     if: needs.changes.outputs.any == 'true'
     runs-on: ubuntu-latest
+    env:
+      COMPOSE_FILES: -f docker-compose.yml -f docker-compose.ci.yml
     steps:
       - uses: actions/checkout@v7
-      - name: Byg og start hele systemet
-        run: docker compose up -d --build --wait
+      - uses: docker/setup-buildx-action@v3
+        id: buildx
+      - uses: crazy-max/ghaction-github-runtime@v3
+      - name: Byg (med cache) og start hele systemet
+        env:
+          BUILDX_BUILDER: ${{ steps.buildx.outputs.name }}
+        run: docker compose $COMPOSE_FILES up -d --build --wait
       - name: Smoke test gennem gatewayen
         run: |
           curl --fail http://localhost:8080/health/ready
@@ -87,10 +102,10 @@ jobs:
         run: docker run --rm --network host -v "$PWD/tests/load:/scripts" grafana/k6 run /scripts/auth-rate-limit.js
       - name: Logs ved fejl
         if: failure()
-        run: docker compose logs
+        run: docker compose $COMPOSE_FILES logs
       - name: Ryd op
         if: always()
-        run: docker compose down -v
+        run: docker compose $COMPOSE_FILES down -v
 
   ci-result:
     if: always()
