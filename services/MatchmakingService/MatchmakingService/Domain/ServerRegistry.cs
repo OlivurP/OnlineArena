@@ -70,7 +70,7 @@ public sealed class ServerRegistry(TimeProvider time, IOptions<MatchmakingOption
                 server.IsHealthy = true;
                 server.ConsecutiveFailures = 0;
             }
-            else if (++server.ConsecutiveFailures >= 4) //Skift til 1 for test
+            else if (++server.ConsecutiveFailures >= options.Value.UnhealthyAfterFailures) //Skift til 1 for test
             {
                 server.IsHealthy = false;
             }
