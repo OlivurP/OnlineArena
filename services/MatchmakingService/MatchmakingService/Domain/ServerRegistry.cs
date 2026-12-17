@@ -11,7 +11,7 @@ public sealed class MatchmakingOptions
     public int StaleServerSeconds { get; set; } = 60;
     public int ReservationSeconds { get; set; } = 10;
     public int TicketMaxAgeMinutes { get; set; } = 5;
-    //public int UnhealthyAfterFailures { get; set; } = 3;
+    public int UnhealthyAfterFailures { get; set; } = 3;
 }
 
 public sealed record ServerAllocation(string ServerId, string Host, int Port);
@@ -70,7 +70,7 @@ public sealed class ServerRegistry(TimeProvider time, IOptions<MatchmakingOption
                 server.IsHealthy = true;
                 server.ConsecutiveFailures = 0;
             }
-            else if (++server.ConsecutiveFailures >= 1) //Skift til 1 for test
+            else if (++server.ConsecutiveFailures >= 4) //Skift til 1 for test
             {
                 server.IsHealthy = false;
             }
